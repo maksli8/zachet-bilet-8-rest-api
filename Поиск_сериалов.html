@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Поиск сериалов — Билет №8</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; }
+    input { width: 100%; padding: 12px; box-sizing: border-box; font-size: 16px; }
+    #status { color: #555; margin: 12px 0; }
+    .show { border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin: 12px 0; }
+    .show h3 { margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <h1>Поиск сериалов</h1>
+  <p>Введите название сериала. Поиск запускается через 400 мс после остановки ввода.</p>
+  <input id="search" type="search" placeholder="Например, Game of Thrones">
+  <div id="status" aria-live="polite"></div>
+  <div id="results"></div>
+
+  <script>
+    const searchInput = document.getElementById('search');
+    const status = document.getElementById('status');
+    const results = document.getElementById('results');
+
+    let timerId;
+    let controller;
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(timerId);
+
+      // Отменяем запрос, относящийся к предыдущему тексту поиска.
+      if (controller) {
+        controller.abort();
+        controller = null;
+      }
+
+      const query = searchInput.value.trim();
+      results.replaceChildren();
+
+      if (!query) {
+        status.textContent = '';
+        return;
+      }
+
+      status.textContent = 'Ожидание ввода…';
+
+      // Debounce: отправляем запрос только через 400 мс после ввода.
+      timerId = setTimeout(async () => {
+        const currentController = new AbortController();
+        controller = currentController;
+        status.textContent = 'Идёт поиск…';
+
+        try {
+          const url = `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`;
+          const response = await fetch(url, { signal: currentController.signal });
+
+          if (!response.ok) {
+            throw new Error(`Ошибка сервера: ${response.status}`);
+          }
+
+          const data = await response.json();
+
+          // Не показываем результат, если пользователь уже изменил запрос.
+          if (controller !== currentController) return;
+
+          results.replaceChildren();
+
+          if (data.length === 0) {
+            status.textContent = 'Ничего не найдено.';
+            return;
+          }
+
+          status.textContent = `Найдено результатов: ${data.length}`;
+
+          data.forEach(item => {
+            const show = item.show;
+            const card = document.createElement('article');
+            card.className = 'show';
+
+            const title = document.createElement('h3');
+            title.textContent = show.name;
+
+            const details = document.createElement('p');
+            const genres = show.genres?.length ? show.genres.join(', ') : 'Жанры не указаны';
+            const year = show.premiered ? show.premiered.slice(0, 4) : 'Год неизвестен';
+            details.textContent = `${year} · ${genres}`;
+
+            const summary = document.createElement('p');
+            summary.textContent = show.summary
+              ? show.summary.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+              : 'Описание отсутствует.';
+
+            card.append(title, details, summary);
+            results.append(card);
+          });
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          status.textContent = `Не удалось выполнить поиск: ${error.message}`;
+        }
+      }, 400);
+    });
+  </script>
+</body>
+</html>

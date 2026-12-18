@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Добавление товара — Билет №8</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    label { display: block; margin: 16px 0 6px; }
+    input { width: 100%; padding: 10px; box-sizing: border-box; font-size: 16px; }
+    button { margin-top: 18px; padding: 11px 18px; cursor: pointer; }
+    #message { margin-top: 18px; white-space: pre-wrap; }
+    .success { color: #16743a; }
+    .error { color: #b42318; }
+  </style>
+</head>
+<body>
+  <h1>Добавление товара</h1>
+  <form id="productForm">
+    <label for="title">Название товара</label>
+    <input id="title" name="title" type="text" required placeholder="Например, Телефон">
+
+    <label for="price">Цена</label>
+    <input id="price" name="price" type="number" min="0.01" step="0.01" required placeholder="Например, 199.99">
+
+    <button id="submitButton" type="submit">Добавить товар</button>
+  </form>
+
+  <div id="message" aria-live="polite"></div>
+
+  <script>
+    const form = document.getElementById('productForm');
+    const message = document.getElementById('message');
+    const submitButton = document.getElementById('submitButton');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+      message.className = '';
+
+      // Собираем значения HTML-формы в объект JavaScript.
+      const formData = new FormData(form);
+      const product = Object.fromEntries(formData.entries());
+      product.title = product.title.trim();
+      product.price = Number(product.price);
+
+      if (!product.title) {
+        message.textContent = 'Ошибка: введите название товара.';
+        message.className = 'error';
+        return;
+      }
+
+      if (!Number.isFinite(product.price) || product.price <= 0) {
+        message.textContent = 'Ошибка: цена должна быть положительным числом.';
+        message.className = 'error';
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = 'Отправка…';
+
+      try {
+        const response = await fetch('https://dummyjson.com/products/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(product)
+        });
+
+        if (!response.ok) {
+          const contentType = response.headers.get('content-type') || '';
+          const errorBody = contentType.includes('application/json')
+            ? JSON.stringify(await response.json())
+            : await response.text();
+          throw new Error(`HTTP ${response.status}: ${errorBody}`);
+        }
+
+        const data = await response.json();
+        message.textContent =
+          `Товар успешно добавлен (демонстрационный ответ API).\nID: ${data.id}\nНазвание: ${data.title}\nЦена: ${data.price}`;
+        message.className = 'success';
+        form.reset();
+      } catch (error) {
+        message.textContent = `Не удалось добавить товар: ${error.message}`;
+        message.className = 'error';
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Добавить товар';
+      }
+    });
+  </script>
+</body>
+</html>
